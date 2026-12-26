@@ -1,0 +1,182 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidDeck(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        isOptionalString(data, 'nameEn', 120) &&
+        isOptionalString(data, 'nameJa', 120) &&
+        isOptionalString(data, 'description', 500) &&
+        isOptionalString(data, 'descriptionEn', 500) &&
+        isOptionalString(data, 'descriptionJa', 500) &&
+        isOptionalString(data, 'kanjiBadge', 16) &&
+        data.accentTag in ['INDIGO', 'VERMILION', 'MOSS', 'OCHRE'] &&
+        data.newCardsPerDay is int && data.newCardsPerDay >= 1 && data.newCardsPerDay <= 500 &&
+        data.maxReviewsPerDay is int && data.maxReviewsPerDay >= 1 && data.maxReviewsPerDay <= 2000 &&
+        data.deleted is bool &&
+        data.clientCreatedAt is int && data.clientCreatedAt >= 0 &&
+        data.clientUpdatedAt is int && data.clientUpdatedAt >= 0 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCard(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.deckId is string && isValidId(data.deckId) &&
+        data.front is string && data.front.size() >= 1 && data.front.size() <= 300 &&
+        isOptionalString(data, 'reading', 300) &&
+        isOptionalString(data, 'romaji', 300) &&
+        isOptionalString(data, 'meaningRu', 500) &&
+        isOptionalString(data, 'meaningEn', 500) &&
+        isOptionalString(data, 'exampleJp', 600) &&
+        isOptionalString(data, 'exampleTranslationRu', 600) &&
+        isOptionalString(data, 'exampleTranslationEn', 600) &&
+        isOptionalString(data, 'notes', 1000) &&
+        isOptionalString(data, 'tags', 300) &&
+        data.cardState in ['NEW', 'LEARNING', 'REVIEW', 'RELEARNING'] &&
+        data.dueAtMillis is int && data.dueAtMillis >= 0 &&
+        data.intervalDays is number && data.intervalDays >= 0 &&
+        data.reps is int && data.reps >= 0 &&
+        data.lapses is int && data.lapses >= 0 &&
+        data.easeFactor is number && data.easeFactor >= 1.0 && data.easeFactor <= 10.0 &&
+        data.learningStep is int && data.learningStep >= 0 && data.learningStep <= 100 &&
+        data.stability is number && data.stability >= 0 &&
+        data.difficulty is number && data.difficulty >= 0 && data.difficulty <= 10.0 &&
+        data.lastReviewAtMillis is int && data.lastReviewAtMillis >= 0 &&
+        data.suspended is bool &&
+        data.deleted is bool &&
+        data.clientCreatedAt is int && data.clientCreatedAt >= 0 &&
+        data.clientUpdatedAt is int && data.clientUpdatedAt >= 0 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReviewLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.cardId is string && isValidId(data.cardId) &&
+        data.deckId is string && isValidId(data.deckId) &&
+        data.rating is int && data.rating >= 1 && data.rating <= 4 &&
+        data.schedulerUsed in ['FSRS_V5', 'SM2'] &&
+        data.previousState in ['NEW', 'LEARNING', 'REVIEW', 'RELEARNING'] &&
+        data.newState in ['NEW', 'LEARNING', 'REVIEW', 'RELEARNING'] &&
+        data.scheduledDays is number && data.scheduledDays >= 0 &&
+        data.elapsedDays is number && data.elapsedDays >= 0 &&
+        data.reviewDurationMs is int && data.reviewDurationMs >= 0 &&
+        data.reviewedAtMillis is int && data.reviewedAtMillis >= 0 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId}/decks/{deckId} {
+      allow get: if isOwner(userId) && isValidId(deckId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidId(deckId) &&
+        incoming().keys().hasAll([
+          'userId', 'name', 'accentTag', 'newCardsPerDay', 'maxReviewsPerDay',
+          'deleted', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'name', 'nameEn', 'nameJa', 'description', 'descriptionEn', 'descriptionJa',
+          'kanjiBadge', 'accentTag', 'newCardsPerDay', 'maxReviewsPerDay',
+          'deleted', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidDeck(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidId(deckId) &&
+        isValidDeck(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().clientCreatedAt == existing().clientCreatedAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'nameEn', 'nameJa', 'description', 'descriptionEn', 'descriptionJa',
+          'kanjiBadge', 'accentTag', 'newCardsPerDay', 'maxReviewsPerDay',
+          'deleted', 'clientUpdatedAt', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(deckId);
+    }
+
+    match /users/{userId}/cards/{cardId} {
+      allow get: if isOwner(userId) && isValidId(cardId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidId(cardId) &&
+        incoming().keys().hasAll([
+          'userId', 'deckId', 'front', 'cardState', 'dueAtMillis', 'intervalDays',
+          'reps', 'lapses', 'easeFactor', 'learningStep', 'stability', 'difficulty',
+          'lastReviewAtMillis', 'suspended', 'deleted',
+          'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'deckId', 'front', 'reading', 'romaji', 'meaningRu', 'meaningEn',
+          'exampleJp', 'exampleTranslationRu', 'exampleTranslationEn', 'notes', 'tags',
+          'cardState', 'dueAtMillis', 'intervalDays', 'reps', 'lapses',
+          'easeFactor', 'learningStep', 'stability', 'difficulty', 'lastReviewAtMillis',
+          'suspended', 'deleted', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidCard(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidId(cardId) &&
+        isValidCard(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().clientCreatedAt == existing().clientCreatedAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'deckId', 'front', 'reading', 'romaji', 'meaningRu', 'meaningEn',
+          'exampleJp', 'exampleTranslationRu', 'exampleTranslationEn', 'notes', 'tags',
+          'cardState', 'dueAtMillis', 'intervalDays', 'reps', 'lapses',
+          'easeFactor', 'learningStep', 'stability', 'difficulty', 'lastReviewAtMillis',
+          'suspended', 'deleted', 'clientUpdatedAt', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(cardId);
+    }
+
+    match /users/{userId}/reviewLogs/{logId} {
+      allow get: if isOwner(userId) && isValidId(logId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidId(logId) &&
+        incoming().keys().hasAll([
+          'userId', 'cardId', 'deckId', 'rating', 'schedulerUsed',
+          'previousState', 'newState', 'scheduledDays', 'elapsedDays',
+          'reviewDurationMs', 'reviewedAtMillis', 'createdAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'cardId', 'deckId', 'rating', 'schedulerUsed',
+          'previousState', 'newState', 'scheduledDays', 'elapsedDays',
+          'reviewDurationMs', 'reviewedAtMillis', 'createdAt'
+        ]) &&
+        isValidReviewLog(incoming(), userId);
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(logId);
+    }
+  }
+}

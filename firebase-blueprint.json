@@ -1,0 +1,98 @@
+{
+  "entities": {
+    "Deck": {
+      "title": "Deck",
+      "description": "A flashcard deck for studying Japanese vocabulary, kana, or phrases.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Primary Russian/default deck title." },
+        "nameEn": { "type": "string", "description": "English deck title." },
+        "nameJa": { "type": "string", "description": "Japanese deck title." },
+        "description": { "type": "string", "description": "Deck description." },
+        "descriptionEn": { "type": "string", "description": "English deck description." },
+        "descriptionJa": { "type": "string", "description": "Japanese deck description." },
+        "kanjiBadge": { "type": "string", "description": "Single kana/kanji visual emblem." },
+        "accentTag": { "type": "string", "enum": ["INDIGO", "VERMILION", "MOSS", "OCHRE"] },
+        "newCardsPerDay": { "type": "integer" },
+        "maxReviewsPerDay": { "type": "integer" },
+        "deleted": { "type": "boolean" },
+        "clientCreatedAt": { "type": "integer" },
+        "clientUpdatedAt": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client must submit FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client must submit FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "name", "accentTag", "newCardsPerDay", "maxReviewsPerDay", "deleted", "clientCreatedAt", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "Card": {
+      "title": "Card",
+      "description": "A Japanese Anki flashcard with FSRS v5 and SM-2 spaced repetition state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deckId": { "type": "string" },
+        "front": { "type": "string" },
+        "reading": { "type": "string" },
+        "romaji": { "type": "string" },
+        "meaningRu": { "type": "string" },
+        "meaningEn": { "type": "string" },
+        "exampleJp": { "type": "string" },
+        "exampleTranslationRu": { "type": "string" },
+        "exampleTranslationEn": { "type": "string" },
+        "notes": { "type": "string" },
+        "tags": { "type": "string" },
+        "cardState": { "type": "string", "enum": ["NEW", "LEARNING", "REVIEW", "RELEARNING"] },
+        "dueAtMillis": { "type": "integer" },
+        "intervalDays": { "type": "number" },
+        "reps": { "type": "integer" },
+        "lapses": { "type": "integer" },
+        "easeFactor": { "type": "number" },
+        "learningStep": { "type": "integer" },
+        "stability": { "type": "number" },
+        "difficulty": { "type": "number" },
+        "lastReviewAtMillis": { "type": "integer" },
+        "suspended": { "type": "boolean" },
+        "deleted": { "type": "boolean" },
+        "clientCreatedAt": { "type": "integer" },
+        "clientUpdatedAt": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client must submit FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client must submit FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "deckId", "front", "cardState", "dueAtMillis", "intervalDays", "reps", "lapses", "easeFactor", "learningStep", "stability", "difficulty", "lastReviewAtMillis", "suspended", "deleted", "clientCreatedAt", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "ReviewLog": {
+      "title": "ReviewLog",
+      "description": "Immutable review log entry for analytics and retention tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "cardId": { "type": "string" },
+        "deckId": { "type": "string" },
+        "rating": { "type": "integer" },
+        "schedulerUsed": { "type": "string", "enum": ["FSRS_V5", "SM2"] },
+        "previousState": { "type": "string", "enum": ["NEW", "LEARNING", "REVIEW", "RELEARNING"] },
+        "newState": { "type": "string", "enum": ["NEW", "LEARNING", "REVIEW", "RELEARNING"] },
+        "scheduledDays": { "type": "number" },
+        "elapsedDays": { "type": "number" },
+        "reviewDurationMs": { "type": "integer" },
+        "reviewedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client must submit FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "cardId", "deckId", "rating", "schedulerUsed", "previousState", "newState", "scheduledDays", "elapsedDays", "reviewDurationMs", "reviewedAtMillis", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/decks/{deckId}": {
+      "schema": { "$ref": "#/entities/Deck" },
+      "description": "User-isolated flashcard decks synchronized optionally with local Room storage."
+    },
+    "/users/{userId}/cards/{cardId}": {
+      "schema": { "$ref": "#/entities/Card" },
+      "description": "User-isolated Japanese flashcards with FSRS v5 and SM-2 state."
+    },
+    "/users/{userId}/reviewLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ReviewLog" },
+      "description": "User-isolated append-only review history logs."
+    }
+  }
+}

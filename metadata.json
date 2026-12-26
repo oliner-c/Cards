@@ -1,0 +1,6 @@
+{
+  "name": "Карточки",
+  "description": "Японский минималистичный тренажёр карточек (Cards / カード) с алгоритмами интервального повторения FSRS v5 и SM-2, системной темой и опциональной облачной синхронизацией.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
